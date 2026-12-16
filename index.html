@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="好评助手：合规优先地收集真实顾客反馈，不自动发布、不预设五星，低分反馈私下处理。">
+<meta name="theme-color" content="#FAF5EC">
 <title>好评助手</title>
 <style>
 /* ============ 全局视觉体系：暖纸底色 · 朱红主色 · 墨字 · 芥末黄点缀（红/黄/墨三色，细线分隔，无渐变） ============ */
@@ -1149,7 +1151,14 @@ function openLinkModal(store,url){
   const inp=$("#linkInput");
   setTimeout(()=>{ inp.focus(); inp.select(); },80);
 }
-function llmComplete(){ const l=db.settings&&db.settings.llm; return !!(l&&l.endpoint&&l.model&&l.key); }
+function isAllowedLLMEndpoint(value){
+  try{
+    const url=new URL(value);
+    return url.protocol === "https:" ||
+      (url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1"));
+  }catch(e){ return false; }
+}
+function llmComplete(){ const l=db.settings&&db.settings.llm; return !!(l&&isAllowedLLMEndpoint(l.endpoint)&&l.model&&l.key); }
 function llmErrText(e){
   if(e&&e.name==="AbortError") return "请求超时";
   if(e&&e.name==="TypeError") return "网络不通或被接口站跨域(CORS)拦截";
@@ -1180,10 +1189,10 @@ function openLLMSettings(){
     <p class="sub">接口地址、模型名称、API Key 三项都填写并保存后，顾客端第 3 步才会真实调用大模型；未配置、不完整或调用失败时，页面会如实标注「本地模板草稿」，不会冒充 AI 生成。</p>
     <div class="field"><label>接口地址（OpenAI 兼容 /chat/completions）</label>
       <input id="llmEndpoint" placeholder="https://api.openai.com/v1/chat/completions" value="${esc(llm.endpoint||"")}">
-      <div class="hint">填你自己的真实接口地址，需支持浏览器跨域（CORS）。留空则仅用本地模板草稿。</div></div>
+      <div class="hint">填你自己的真实接口地址，需支持浏览器跨域（CORS）；远程接口必须使用 HTTPS，本机开发可使用 localhost。留空则仅用本地模板草稿。</div></div>
     <div class="field"><label>模型名称</label>
       <input id="llmModel" placeholder="gpt-4o-mini" value="${esc(llm.model||"")}"></div>
-    <div class="field"><label>API Key（仅存本机浏览器，页面不回显、不写入代码）</label>
+    <div class="field"><label>API Key（存于本机浏览器，并直接发送到所填接口；请使用受限额度的 Key）</label>
       <input id="llmKey" type="password" placeholder="${llm.key?("已保存 ····"+esc(llm.key.slice(-4))+" · 留空保持不变，输入新值则覆盖"):"sk-…"}"></div>
     <div class="hint" id="llmTestRow" style="display:none;margin-bottom:10px"></div>
     ${(()=>{const mm=currentMerchant();return mm&&mm.phone===DEMO_PHONE?`<div class="field"><label>演示数据</label><button class="btn btn-danger-soft btn-sm" data-action="reset-demo">重置演示数据</button><div class="hint">一键恢复为固定的干净演示门店与评价，供演示、答辩前还原；不影响已保存的 AI 配置与平台链接配置，也不会退出登录。</div></div>`:"";})()}
@@ -1199,10 +1208,9 @@ async function saveLLM(){
   const endpoint=$("#llmEndpoint").value.trim();
   const model=$("#llmModel").value.trim();
   const keyEnter=$("#llmKey").value.trim();
-  if(endpoint){
-    let ok=false;
-    try{ const u=new URL(endpoint); ok=(u.protocol==="http:"||u.protocol==="https:")&&u.hostname.includes("."); }catch(e){}
-    if(!ok){ toast("接口地址须为有效的 http(s) 网址"); return; }
+  if(endpoint && !isAllowedLLMEndpoint(endpoint)){
+    toast("接口地址无效：远程接口必须使用 HTTPS，本机开发可使用 localhost");
+    return;
   }
   const old=(db.settings&&db.settings.llm)||{};
   const key=keyEnter||old.key||"";
