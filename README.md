@@ -1,45 +1,109 @@
-# 好评助手
+# Review Assistant / 好评助手
 
-扫码几十秒，让顾客愿意写的好评。
+[![CI](https://github.com/linzifang90-star/review-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/linzifang90-star/review-assistant/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-## 痛点
+**English:** Review Assistant is a compliance-first, single-file web app that helps small local merchants collect honest customer feedback. Customers choose their own rating, items, tags, and words; the app turns only those selected facts into an editable draft. It never posts a review automatically, never presets a five-star rating, and routes 1–2 star feedback privately to the merchant instead of steering it into a public review.
 
-- 商家每周都有优质好评的 KPI，但顾客嫌写评价麻烦；
-- 请顾客写好评常常变成“把手机交给商家写”，既不合规也不可信。
+**中文：** 好评助手是一款合规优先的单文件网页应用，帮助小型本地商家收集真实顾客反馈。评分、菜品/项目、标签和原话都由顾客自己选择，应用只把这些已选事实整理成可编辑草稿；不自动发布、不预设五星，1–2 星反馈只进入商家私下反馈，不引导公开评价。
 
-## 怎么做
+> Project status: early-stage public demo. The current version runs entirely in the browser and stores demo/application data in `localStorage`; it is not yet a multi-tenant production service.
 
-顾客扫商家二维码 → 订单尾号核验（一单一评）→ 选菜品标签、打星 → AI 把顾客自己选的真实体验整理成一段可编辑的评价草稿 → 顾客自己复制，到大众点评 / 美团 / 抖音发布。
+## Live demo / 在线体验
 
-商家端：创建门店、配置菜品与标签、每店一个固定 8 位门店码（二维码与链接永久有效）、看板统计（扫码 / 生成草稿 / 公开评价 / 私下反馈）。
+- Demo: https://review-booster-5t9k6i3tj48.qoder.zone
+- Customer flow: open the demo, choose a store, and follow the four-step review flow. Demo order suffixes are shown in each store's demo-data section.
+- Merchant demo login: phone `13800000000`, code `123456`.
 
-## 合规红线（本项目坚持的）
+The demo credentials and stores are sample data only. Do not use them for a real business deployment.
 
-- 不自动发布：草稿只进顾客剪贴板，发布由顾客本人完成；
-- 不预设五星：评分、标签、原话都由顾客自己选；
-- 低分私下反馈：1–2 星不引导公开，只进商家可见的私下反馈；
-- 一单一评：同一订单尾号只能评价一次。
+## Why this exists / 为什么做这个项目
 
-## 在线体验
+Small merchants often need customer reviews, but asking customers to write one can easily turn into staff writing the review for them. That is neither trustworthy nor compliant. Review Assistant lowers the writing burden while keeping the customer in control:
 
-演示站（Qoder Sites）：https://review-booster-5t9k6i3tj48.qoder.zone
+1. The customer scans a store QR code.
+2. An order suffix is checked so one order can be reviewed once in the demo flow.
+3. The customer selects a rating, items/services, tags, and optional original words.
+4. A local template or an optional OpenAI-compatible model drafts text from only those selected facts.
+5. The customer reviews, edits, copies, and publishes the text themselves.
 
-- 顾客端：打开链接后选择门店进入评价流程；演示订单尾号见各门店详情页的“门店资料与演示数据”。
-- 商家端：演示账号 13800000000，验证码 123456。
+## Compliance principles / 合规原则
 
-## 本地运行
+- **No automatic posting:** drafts go to the customer's clipboard; publishing is done by the customer.
+- **No preset rating:** the customer chooses the stars, tags, and wording.
+- **No fabricated details:** model output is checked against the selected items/tags and rating sentiment; failures fall back to a clearly labelled local template.
+- **Low ratings stay private:** 1–2 star feedback is shown as private merchant feedback, not pushed toward public platforms.
+- **No incentives for positive reviews:** the project does not implement cashback, gifts, or rewards tied to a positive rating.
 
-单文件应用：全部源码都在 `index.html` 一个文件里（HTML + CSS + JS，约 207KB），不走 npm / 构建工具链，无需安装依赖，无后端服务器，数据保存在浏览器 localStorage。
+## Features / 功能
 
-- 直接用浏览器打开 `index.html` 即可运行；
-- 也可部署到任意静态托管（Qoder Sites / Vercel / Netlify / GitHub Pages）。
-- AI 草稿默认使用本地模板；如需接真实模型，在商家端“AI 设置”中填写 Base URL、API Key 与模型名，并用“测试连接”验证（Key 只保存在本机浏览器，不上传）。
+- Merchant console with store creation/editing, QR codes, links, and review funnel statistics.
+- Customer four-step flow: order check, experience selection, draft generation, copy/publish.
+- Local, offline draft generation with fabrication checks.
+- Optional OpenAI-compatible `/chat/completions` endpoint configured by the merchant.
+- Single-file deployment with no build step and no runtime dependencies.
 
-## 项目结构
+## Run locally / 本地运行
 
-- `index.html` —— 全部源码（单文件应用）
-- `test/mock-llm.mjs` —— 本地 mock 大模型接口的测试脚本
+Open `index.html` directly in a browser, or serve the directory with any static file server:
 
-## 许可证
+```bash
+python3 -m http.server 8000
+```
 
-MIT License，见 LICENSE。
+Then visit `http://localhost:8000`.
+
+## Test / 测试
+
+The test suite uses Node's built-in test runner and has no package dependencies:
+
+```bash
+npm test
+```
+
+It checks the embedded JavaScript syntax, compliance guardrails, HTTPS endpoint policy, repository documentation, and stale-artifact cleanup. `test/mock-llm.mjs` provides a local mock OpenAI-compatible endpoint for manual integration testing:
+
+```bash
+node test/mock-llm.mjs
+```
+
+## Optional model configuration / 可选模型配置
+
+By default, drafts are generated locally. A merchant may configure an OpenAI-compatible endpoint, model name, and API key in the merchant console.
+
+Security notes:
+
+- Remote endpoints must use **HTTPS**. Plain HTTP is accepted only for `localhost` / `127.0.0.1` development endpoints.
+- The API key is stored in the browser's `localStorage` and sent directly from the browser to the configured endpoint. Anyone with access to that browser profile may be able to extract it.
+- For production, use a restricted, low-limit key or put the model call behind your own authenticated backend proxy. Do not embed a production key in `index.html`.
+
+## Project structure / 项目结构
+
+```text
+.
+├── index.html                  # Complete single-file application
+├── test/
+│   ├── mock-llm.mjs            # Local mock model endpoint
+│   └── static-checks.test.mjs  # Dependency-free automated checks
+├── .github/workflows/ci.yml    # GitHub Actions CI
+├── CONTRIBUTING.md
+├── SECURITY.md
+├── CHANGELOG.md
+└── LICENSE
+```
+
+## Roadmap / 路线图
+
+- [ ] Add browser-level end-to-end tests for the customer and merchant flows.
+- [ ] Split the single file into maintainable modules while keeping a static deployment option.
+- [ ] Add an optional backend for real order verification, accounts, and multi-device data.
+- [ ] Add data export/import and clearer merchant privacy controls.
+- [ ] Publish versioned releases with migration notes.
+
+## Contributing / 参与贡献
+
+Issues and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes, and report security problems according to [SECURITY.md](SECURITY.md).
+
+## License / 许可证
+
+MIT License. See [LICENSE](LICENSE).
